@@ -1,0 +1,14 @@
+{
+  "OllamaUrl": "http://localhost:11434",
+  "Model": "qwen2.5:3b",
+  "UserName": "",
+  "UserTitle": "sir",
+  "VoiceName": "David",
+  "SpeechRate": 1,
+  "WakeWordConfidence": 0.75,
+  "WhisperModel": "base.en",
+  "MinSpeechLevel": 400,
+  "FollowUpSeconds": 6,
+  "ConfirmPowerShell": true,
+  "NewsRegion": "IN"
+}
