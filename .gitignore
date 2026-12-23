@@ -8,6 +8,6 @@ obj/
 *.user
 *.suo
 
-# Whisper model files (downloaded at runtime, too large for git)
-*.bin
-*.gguf
+
+# App package (build output)
+*.apk

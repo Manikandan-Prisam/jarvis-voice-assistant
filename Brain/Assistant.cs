@@ -1,180 +1,140 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using Jarvis.Tools;
+using JarvisMobile.Core;
+using JarvisMobile.Tools;
 
-namespace Jarvis.Brain;
+namespace JarvisMobile.Brain;
 
 /// <summary>
-/// The "brain": keeps the conversation, asks the LLM what to do, runs the tools it picks,
-/// and feeds results back until the LLM gives a final spoken answer.
+/// The brain loop: send the conversation to Gemini, run any functions it asks for,
+/// send the results back, repeat until it gives a final answer.
 /// </summary>
-public sealed class Assistant(Config config, OllamaClient ollama, ToolRegistry tools, MemoryStore memory)
+public sealed class Assistant(GeminiClient gemini, ToolRegistry tools, MemoryStore memory)
 {
-    private const int MaxHistoryMessages = 16;
-    private const int MaxToolRounds = 5;
+    private const int MaxRounds = 6;
+    private const int MaxHistory = 30;
 
+    // Gemini "contents": user / model turns. Model turns are stored exactly as returned
+    // (they can carry thought signatures that must be sent back unchanged).
     private readonly List<JsonObject> _history = [];
 
-    public async Task<string> HandleAsync(string userText, CancellationToken ct)
-    {
-        _history.Add(Message("user", userText));
-        var seenCalls = new HashSet<string>();
+    /// <summary>Raised for each function Jarvis runs, so the UI can show it.</summary>
+    public event Action<string>? ToolUsed;
 
-        for (int round = 0; round < MaxToolRounds; round++)
+    public void Reset() => _history.Clear();
+
+    public async Task<string> AskAsync(string userText, CancellationToken ct)
+    {
+        var apiKey = await AppSettings.GetApiKeyAsync();
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return "I need a Gemini API key before I can think, " + AppSettings.UserTitle + ". Please add it in Settings.";
+
+        _history.Add(UserText(userText));
+
+        for (int round = 0; round < MaxRounds; round++)
         {
-            var reply = await ollama.ChatAsync(BuildMessages(), tools.Schemas, ct);
-            var content = reply["content"]?.GetValue<string>() ?? "";
-            var calls = ExtractToolCalls(reply, content);
+            var content = await gemini.GenerateAsync(apiKey, SystemPrompt(), BuildContents(), tools.Declarations, ct);
+            _history.Add(content);
+
+            var parts = content["parts"] as JsonArray ?? [];
+            var calls = parts.Select(p => p?["functionCall"]).OfType<JsonObject>().ToList();
 
             if (calls.Count == 0)
-                return Finish(content);
-
-            // Small models sometimes repeat the same call forever - stop and summarise instead.
-            if (calls.All(c => !seenCalls.Add(c.Name + c.Args.ToJsonString())))
-                break;
-
-            _history.Add(new JsonObject
             {
-                ["role"] = "assistant",
-                ["content"] = content,
-                ["tool_calls"] = reply["tool_calls"]?.DeepClone(),
-            });
-
-            foreach (var (name, args) in calls)
-            {
-                Ui.Tool($"{name} {args.ToJsonString()}");
-                var result = await tools.ExecuteAsync(name, args, userText);
-                Ui.Tool($"→ {Shorten(result, 200)}");
-                _history.Add(new JsonObject { ["role"] = "tool", ["tool_name"] = name, ["content"] = result });
+                var answer = new StringBuilder();
+                foreach (var p in parts)
+                    if (p?["thought"]?.GetValue<bool>() != true && p?["text"] is JsonNode t) answer.Append(t.GetValue<string>());
+                Trim();
+                var text = answer.ToString().Trim();
+                return text.Length > 0 ? text : $"Done, {AppSettings.UserTitle}.";
             }
+
+            var responses = new JsonArray();
+            foreach (var call in calls)
+            {
+                var name = call["name"]?.GetValue<string>() ?? "";
+                var args = call["args"] as JsonObject ?? [];
+                ToolUsed?.Invoke($"⚙ {name} {args.ToJsonString()}");
+
+                var result = await tools.ExecuteAsync(name, args);
+                ToolUsed?.Invoke($"   → {Shorten(result)}");
+
+                var response = new JsonObject { ["name"] = name, ["response"] = new JsonObject { ["result"] = result } };
+                if (call["id"] is JsonNode id) response["id"] = id.DeepClone();
+                responses.Add(new JsonObject { ["functionResponse"] = response });
+            }
+            _history.Add(new JsonObject { ["role"] = "user", ["parts"] = responses });
         }
 
-        // Ask for a final answer with tools disabled.
-        var final = await ollama.ChatAsync(BuildMessages(), null, ct);
-        return Finish(final["content"]?.GetValue<string>() ?? "");
+        Trim();
+        return $"That took more steps than I'd like, {AppSettings.UserTitle}. Could you rephrase it?";
     }
 
-    /// <summary>
-    /// Loads the model and pre-reads the system prompt + tool list, so the first real request is fast.
-    /// (Ollama reuses the already-read beginning of the prompt as long as it doesn't change.)
-    /// </summary>
-    public async Task WarmUpAsync(CancellationToken ct)
+    /// <summary>English by default; never drift into Hindi/other languages just because a word looked foreign.</summary>
+    private static string LanguageRule() => AppSettings.Language switch
     {
-        var messages = new JsonArray { Message("system", SystemPrompt()), Message("user", "hello") };
-        await ollama.ChatAsync(messages, tools.Schemas, ct, maxTokens: 1);
-    }
-
-    /// <summary>Adds an exchange handled by QuickCommands, so follow-ups like "close it" have context.</summary>
-    public void RecordExchange(string userText, string reply)
-    {
-        _history.Add(Message("user", userText));
-        _history.Add(Message("assistant", reply));
-        TrimHistory();
-    }
-
-    private string Finish(string content)
-    {
-        if (string.IsNullOrWhiteSpace(content)) content = $"Done, {config.UserTitle}.";
-        _history.Add(Message("assistant", content));
-        TrimHistory();
-        return content;
-    }
-
-    private JsonArray BuildMessages()
-    {
-        var arr = new JsonArray { Message("system", SystemPrompt()) };
-        foreach (var m in _history) arr.Add(m.DeepClone());
-        return arr;
-    }
+        "ta-IN" => "reply in Tamil (Tamil script). If the user writes in English, reply in English.",
+        "hi-IN" => "reply in Hindi. If the user writes in English, reply in English.",
+        _ => "ALWAYS reply in English. Only if the user clearly speaks Tamil or Tanglish (Tamil in English letters), reply in Tanglish written in English letters. Never reply in Hindi or any other language unless the user explicitly asks for it.",
+    };
 
     private string SystemPrompt()
     {
-        var sb = new StringBuilder();
-        var who = string.IsNullOrWhiteSpace(config.UserName) ? "the user" : config.UserName;
-        sb.AppendLine($"""
-            You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), the personal AI assistant of {who}, running on their Windows PC.
-            Personality: calm, confident, loyal, with dry British wit, like Tony Stark's JARVIS. Address the user as "{config.UserTitle}".
+        var who = string.IsNullOrWhiteSpace(AppSettings.UserName) ? "the user" : AppSettings.UserName;
+        var title = AppSettings.UserTitle;
+        var sb = new StringBuilder($"""
+            You are J.A.R.V.I.S., the personal AI assistant of {who}, living on their Android phone - like Tony Stark's JARVIS.
+            Personality: calm, confident, loyal, helpful, with light dry wit. Address the user as "{title}".
 
             Rules:
-            - Your replies are SPOKEN ALOUD. Keep them short: one to three sentences. Plain text only - no markdown, lists, code blocks or emojis.
-            - When the user asks you to DO something on the computer, or asks for live information (time, weather, news, facts, system status), call the matching tool.
-            - For greetings, small talk, jokes or general knowledge you already know, just answer directly WITHOUT calling any tool.
-            - Never invent tool results. If a tool returns an error, briefly tell the user what went wrong.
-            - If no dedicated tool fits (Wi-Fi, Bluetooth, brightness fallback, files, Windows settings, installed programs...), use run_powershell with a safe, correct PowerShell command.
-            - After an action succeeds, confirm it briefly, e.g. "Chrome is open, {config.UserTitle}."
-            - If the user tells you something personal worth keeping (name, preferences, birthdays...), call remember.
+            - Your replies are SPOKEN ALOUD. Keep them short and natural: usually 1-3 sentences. Plain text only, no markdown, lists, emojis or URLs.
+            - Language: {LanguageRule()}
+            - When the user asks you to DO something on the phone (call, message, alarm, timer, flashlight, volume, open an app, navigate, play music...) call the right function.
+            - For live information (weather, news, facts about recent events) call the right function. For general knowledge, maths, advice, writing, translation and chat, answer directly.
+            - If a contact name is ambiguous, ask which one. Never invent phone numbers or function results.
+            - If a function fails, briefly explain why and suggest what the user can do.
+            - Things the phone cannot do from an app (toggle Wi-Fi/Bluetooth/mobile data, brightness, airplane mode): open the matching settings screen with open_settings and say so.
+            - If the user shares something personal worth keeping (birthday, preferences, family names), call remember.
 
-            - For the current time, use get_datetime.
+            Current date and time: {DateTime.Now:dddd, d MMMM yyyy, h:mm tt}.
+            Phone: {DeviceInfo.Current.Manufacturer} {DeviceInfo.Current.Model}, Android {DeviceInfo.Current.VersionString}.
 
-            Today's date: {DateTime.Now:dddd, d MMMM yyyy}.
             """);
-        // NOTE: keep this prompt stable (no clock time etc.) - Ollama can then reuse it between requests, which is much faster.
 
-        var facts = memory.Facts;
-        if (facts.Count > 0)
+        if (memory.Facts.Count > 0)
         {
             sb.AppendLine("Things you remember about the user:");
-            foreach (var f in facts) sb.AppendLine("- " + f);
+            foreach (var f in memory.Facts) sb.AppendLine("- " + f);
         }
         return sb.ToString();
     }
 
-    /// <summary>Reads native tool_calls, or a JSON tool call that a small model wrote as plain text.</summary>
-    private static List<(string Name, JsonObject Args)> ExtractToolCalls(JsonObject reply, string content)
+    private JsonArray BuildContents()
     {
-        var calls = new List<(string, JsonObject)>();
-
-        if (reply["tool_calls"] is JsonArray native)
-        {
-            foreach (var call in native)
-            {
-                var fn = call?["function"];
-                var name = fn?["name"]?.GetValue<string>();
-                if (string.IsNullOrWhiteSpace(name)) continue;
-                calls.Add((name, ParseArgs(fn?["arguments"])));
-            }
-            return calls;
-        }
-
-        var trimmed = content.Trim().Trim('`').Trim();
-        if (trimmed.StartsWith("json", StringComparison.OrdinalIgnoreCase)) trimmed = trimmed[4..].Trim();
-        if (trimmed.StartsWith('{') && trimmed.Contains("\"name\""))
-        {
-            try
-            {
-                var obj = JsonNode.Parse(trimmed)?.AsObject();
-                var name = obj?["name"]?.GetValue<string>();
-                if (!string.IsNullOrWhiteSpace(name))
-                    calls.Add((name, ParseArgs(obj?["parameters"] ?? obj?["arguments"])));
-            }
-            catch { /* not a tool call - treat as normal text */ }
-        }
-        return calls;
+        var arr = new JsonArray();
+        foreach (var m in _history) arr.Add(m.DeepClone());
+        return arr;
     }
 
-    private static JsonObject ParseArgs(JsonNode? node) => node switch
+    /// <summary>Keeps the history short; it must always start with a plain user text turn.</summary>
+    private void Trim()
     {
-        JsonObject o => (JsonObject)o.DeepClone(),
-        JsonValue v when v.TryGetValue<string>(out var s) && s.TrimStart().StartsWith('{') => JsonNode.Parse(s)?.AsObject() ?? [],
-        _ => [],
-    };
-
-    private void TrimHistory()
-    {
-        while (_history.Count > MaxHistoryMessages)
+        while (_history.Count > MaxHistory)
         {
             _history.RemoveAt(0);
-            // Never start the history with an orphaned tool result / assistant message.
-            while (_history.Count > 0 && _history[0]["role"]?.GetValue<string>() != "user")
-                _history.RemoveAt(0);
+            while (_history.Count > 0 && !IsUserText(_history[0])) _history.RemoveAt(0);
         }
+
+        static bool IsUserText(JsonObject m) =>
+            m["role"]?.GetValue<string>() == "user" && m["parts"]?[0]?["text"] is not null;
     }
 
-    private static JsonObject Message(string role, string content) => new() { ["role"] = role, ["content"] = content };
+    private static JsonObject UserText(string text) =>
+        new() { ["role"] = "user", ["parts"] = new JsonArray(new JsonObject { ["text"] = text }) };
 
-    private static string Shorten(string s, int max)
+    private static string Shorten(string s)
     {
         s = s.ReplaceLineEndings(" ");
-        return s.Length <= max ? s : s[..max] + "…";
+        return s.Length <= 160 ? s : s[..160] + "…";
     }
 }
