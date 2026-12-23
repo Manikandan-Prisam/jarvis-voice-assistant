@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="456" height="456" viewBox="0 0 456 456" xmlns="http://www.w3.org/2000/svg">
+  <!-- "Arc reactor" style icon -->
+  <circle cx="228" cy="228" r="120" fill="none" stroke="#22D3EE" stroke-width="14" />
+  <circle cx="228" cy="228" r="88" fill="none" stroke="#67E8F9" stroke-width="6" stroke-dasharray="24 14" />
+  <circle cx="228" cy="228" r="46" fill="#22D3EE" />
+  <circle cx="228" cy="228" r="22" fill="#E0FBFF" />
+</svg>

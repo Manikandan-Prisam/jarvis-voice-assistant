@@ -1,5 +1,9 @@
 # J.A.R.V.I.S. — personal voice assistant (C# / .NET 10 / Ollama)
 
+> **Two versions in this repo:** the Windows desktop assistant (this folder) and the
+> **[Android app in `mobile/`](mobile/)** — offline "Jarvis" wake word, personal voice training,
+> Gemini function calling over 32 phone tools.
+
 Say **"Jarvis"**, wait for **"Yes, sir?"**, then speak your request. Everything runs locally:
 your voice is transcribed offline by Whisper and the brain is a local Ollama model.
 

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:core="clr-namespace:JarvisMobile.Core"
+             x:Class="JarvisMobile.MainPage"
+             x:DataType="ContentPage"
+             SafeAreaEdges="All"
+             NavigationPage.HasNavigationBar="False">
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" Padding="18,14,10,10" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+            <Grid WidthRequest="34" HeightRequest="34" VerticalOptions="Center">
+                <Ellipse Stroke="{StaticResource Accent}" StrokeThickness="2" />
+                <Ellipse x:Name="HeaderCore" Margin="9" Fill="{StaticResource Accent}" />
+            </Grid>
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="J.A.R.V.I.S." FontSize="20" FontAttributes="Bold" CharacterSpacing="4" TextColor="{StaticResource Accent}" />
+                <Label x:Name="SubtitleLabel" Text="Online" FontSize="11" TextColor="{StaticResource Muted}" />
+            </VerticalStackLayout>
+            <Button Grid.Column="2" Text="⟲" FontSize="20" WidthRequest="44" HeightRequest="44" Padding="0"
+                    BackgroundColor="Transparent" TextColor="{StaticResource Muted}" Clicked="OnNewChatClicked" />
+            <Button Grid.Column="3" Text="⚙" FontSize="20" WidthRequest="44" HeightRequest="44" Padding="0"
+                    BackgroundColor="Transparent" TextColor="{StaticResource Accent}" Clicked="OnSettingsClicked" />
+        </Grid>
+
+        <!-- Conversation -->
+        <CollectionView Grid.Row="1" x:Name="ChatList" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <VerticalStackLayout VerticalOptions="Center" Padding="32" Spacing="10">
+                    <Label Text="At your service." HorizontalOptions="Center" FontSize="22" TextColor="{StaticResource Accent}" />
+                    <Label HorizontalOptions="Center" HorizontalTextAlignment="Center" FontSize="13" TextColor="{StaticResource Muted}"
+                           Text="Tap the mic and try:&#10;&#10;“Call Amma”&#10;“Set an alarm for 6 am”&#10;“Turn on the flashlight”&#10;“WhatsApp Ravi I'll be late”&#10;“Weather in Chennai”&#10;“Play Anirudh songs on YouTube”&#10;“Navigate to Chennai Central”" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="core:ChatMessage">
+                    <Grid Padding="12,4">
+                        <Border IsVisible="{Binding IsBubble}" HorizontalOptions="{Binding Align}" MaximumWidthRequest="320"
+                                BackgroundColor="{Binding Bubble}" Stroke="{Binding Outline}" StrokeThickness="1"
+                                StrokeShape="RoundRectangle 14" Padding="12,8">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="{Binding Sender}" FontSize="10" CharacterSpacing="2" TextColor="{Binding AccentColor}" />
+                                <Label Text="{Binding Text}" FontSize="15" TextColor="White" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Label IsVisible="{Binding IsTool}" Text="{Binding Text}" FontSize="11" TextColor="#5B6B80"
+                               Margin="10,0" LineBreakMode="TailTruncation" MaxLines="2" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- Status -->
+        <Label Grid.Row="2" x:Name="StatusLabel" Text="" FontSize="13" TextColor="{StaticResource AccentSoft}"
+               HorizontalTextAlignment="Center" Margin="16,4" />
+
+        <!-- Input bar -->
+        <Grid Grid.Row="3" Padding="12,6,12,18" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Border StrokeShape="RoundRectangle 24" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="14,0,4,0" VerticalOptions="Center">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Entry x:Name="InputEntry" Placeholder="Type a command…" ReturnType="Send" Completed="OnSendClicked" />
+                    <Button Grid.Column="1" Text="➤" FontSize="18" WidthRequest="42" HeightRequest="42" Padding="0"
+                            BackgroundColor="Transparent" TextColor="{StaticResource Accent}" Clicked="OnSendClicked" />
+                </Grid>
+            </Border>
+
+            <!-- Arc-reactor mic button -->
+            <Grid Grid.Column="1" WidthRequest="72" HeightRequest="72">
+                <Ellipse x:Name="MicGlow" Fill="#3322D3EE" Scale="1" />
+                <Ellipse Margin="6" Stroke="{StaticResource Accent}" StrokeThickness="3" Fill="#0B2530" />
+                <Ellipse Margin="16" Stroke="{StaticResource AccentSoft}" StrokeThickness="2" StrokeDashArray="3,2" />
+                <Label x:Name="MicIcon" Text="🎙" FontSize="24" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnMicTapped" />
+                </Grid.GestureRecognizers>
+            </Grid>
+        </Grid>
+    </Grid>
+</ContentPage>

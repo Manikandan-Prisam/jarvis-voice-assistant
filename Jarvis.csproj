@@ -8,6 +8,8 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Jarvis</RootNamespace>
     <AssemblyName>Jarvis</AssemblyName>
+    <!-- The Android app lives in mobile/ and builds on its own. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);mobile/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

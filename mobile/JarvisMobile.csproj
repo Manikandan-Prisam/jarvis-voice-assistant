@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>JarvisMobile</RootNamespace>
+
+    <ApplicationTitle>Jarvis</ApplicationTitle>
+    <ApplicationId>com.jarvis.mobile</ApplicationId>
+    <ApplicationDisplayVersion>2.4</ApplicationDisplayVersion>
+    <ApplicationVersion>15</ApplicationVersion>
+
+    <!-- Android 8.0+ (notification channels for the wake-word service). -->
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <!-- Real phones only (64-bit and older 32-bit ARM); keeps the APK smaller with ONNX Runtime inside. -->
+    <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
+    <!-- Android SDK + JDK were installed here (D: drive, C: is low on space). -->
+    <AndroidSdkDirectory Condition="Exists('D:\Android\sdk')">D:\Android\sdk</AndroidSdkDirectory>
+    <JavaSdkDirectory Condition="Exists('D:\Android\jdk')">D:\Android\jdk</JavaSdkDirectory>
+    <!-- Produce a plain .apk you can copy to the phone and install. -->
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0A0F1A" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0A0F1A" BaseSize="160,160" />
+    <!-- openWakeWord "Hey Jarvis" models (served as APK assets: wakeword/*.onnx). -->
+    <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+  </ItemGroup>
+
+</Project>

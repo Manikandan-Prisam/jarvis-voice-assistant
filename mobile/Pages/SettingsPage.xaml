@@ -1,0 +1,107 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="JarvisMobile.SettingsPage"
+             x:DataType="ContentPage"
+             SafeAreaEdges="All"
+             Title="Settings">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="14">
+
+            <Label x:Name="WelcomeLabel" IsVisible="False" FontSize="15" TextColor="{StaticResource AccentSoft}"
+                   Text="Welcome! Jarvis needs a free Google Gemini API key to think. Tap the button below, sign in with Google, press 'Create API key', copy it and paste it here." />
+
+            <Label Text="GEMINI API KEY" FontSize="11" CharacterSpacing="2" TextColor="{StaticResource Muted}" />
+            <Border StrokeShape="RoundRectangle 10" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="10,0">
+                <Entry x:Name="KeyEntry" Placeholder="Paste your API key" IsPassword="True" />
+            </Border>
+            <Button Text="Get a free key (Google AI Studio)" BackgroundColor="Transparent" TextColor="{StaticResource Accent}"
+                    BorderColor="{StaticResource Accent}" BorderWidth="1" Clicked="OnGetKeyClicked" />
+
+            <Label Text="YOUR NAME" FontSize="11" CharacterSpacing="2" TextColor="{StaticResource Muted}" />
+            <Border StrokeShape="RoundRectangle 10" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="10,0">
+                <Entry x:Name="NameEntry" Placeholder="e.g. Manikandan" />
+            </Border>
+
+            <Label Text="JARVIS CALLS YOU" FontSize="11" CharacterSpacing="2" TextColor="{StaticResource Muted}" />
+            <Border StrokeShape="RoundRectangle 10" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="10,0">
+                <Entry x:Name="TitleEntry" Placeholder="sir / boss / your name" />
+            </Border>
+
+            <Label Text="SPEECH LANGUAGE" FontSize="11" CharacterSpacing="2" TextColor="{StaticResource Muted}" />
+            <Border StrokeShape="RoundRectangle 10" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="10,0">
+                <Picker x:Name="LanguagePicker" TextColor="White" />
+            </Border>
+
+            <Label Text="VOICE RECOGNITION" FontSize="11" CharacterSpacing="2" TextColor="{StaticResource Muted}" />
+            <Border StrokeShape="RoundRectangle 10" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="10,0">
+                <Picker x:Name="VoiceEnginePicker" TextColor="White" />
+            </Border>
+            <Label FontSize="12" TextColor="{StaticResource Muted}"
+                   Text="If Jarvis doesn't understand your voice, choose “Jarvis's own ears” - it works on every phone (uses Gemini, needs internet)." />
+
+            <!-- "Hey Jarvis" wake word -->
+            <Border StrokeShape="RoundRectangle 12" Stroke="{StaticResource Accent}" BackgroundColor="#0B2530" Padding="14" Margin="0,6">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout>
+                            <Label Text="“Jarvis” wake word" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource Accent}" />
+                            <Label Text="Listens in the background, offline. Say “Jarvis” (or “Hey Jarvis”), pause for a moment, and it opens ready to listen." FontSize="12" TextColor="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" x:Name="WakeSwitch" OnColor="{StaticResource Accent}" Toggled="OnWakeToggled" />
+                    </Grid>
+
+                    <Label Text="SENSITIVITY" FontSize="11" CharacterSpacing="2" TextColor="{StaticResource Muted}" />
+                    <Border StrokeShape="RoundRectangle 10" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="10,0">
+                        <Picker x:Name="SensitivityPicker" TextColor="White" SelectedIndexChanged="OnSensitivityChanged" />
+                    </Border>
+
+                    <Button x:Name="TrainButton" Text="🎙 Train my voice - say “Jarvis” 3 times" Clicked="OnTrainClicked" HeightRequest="48" />
+                    <Label x:Name="TrainLabel" FontSize="13" TextColor="{StaticResource AccentSoft}"
+                           Text="Recommended: Jarvis learns how YOU say “Jarvis”, so it wakes reliably for your voice and accent." />
+
+                    <Label FontSize="12" TextColor="{StaticResource Muted}"
+                           Text="For Jarvis to pop up when the phone is locked or another app is open, allow these two:" />
+                    <Button Text="1. Allow “Display over other apps”" BackgroundColor="Transparent" TextColor="{StaticResource Accent}"
+                            BorderColor="{StaticResource Accent}" BorderWidth="1" Clicked="OnOverlayClicked" />
+                    <Button Text="2. Don't let battery saver stop Jarvis" BackgroundColor="Transparent" TextColor="{StaticResource Accent}"
+                            BorderColor="{StaticResource Accent}" BorderWidth="1" Clicked="OnBatteryClicked" />
+                    <Label x:Name="WakeStatusLabel" FontSize="12" TextColor="{StaticResource AccentSoft}" />
+                    <Label x:Name="WakeMeterLabel" FontSize="13" FontAttributes="Bold" TextColor="White" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Grid ColumnDefinitions="*,Auto">
+                <VerticalStackLayout>
+                    <Label Text="Conversation mode" FontSize="15" />
+                    <Label Text="Keep listening after each answer" FontSize="12" TextColor="{StaticResource Muted}" />
+                </VerticalStackLayout>
+                <Switch Grid.Column="1" x:Name="AutoListenSwitch" OnColor="{StaticResource Accent}" />
+            </Grid>
+
+            <Label Text="COUNTRY CODE (for WhatsApp)" FontSize="11" CharacterSpacing="2" TextColor="{StaticResource Muted}" />
+            <Border StrokeShape="RoundRectangle 10" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="10,0">
+                <Entry x:Name="CountryEntry" Placeholder="91" Keyboard="Numeric" />
+            </Border>
+
+            <Label Text="MODEL (advanced)" FontSize="11" CharacterSpacing="2" TextColor="{StaticResource Muted}" />
+            <Border StrokeShape="RoundRectangle 10" Stroke="#1F2A3A" BackgroundColor="{StaticResource Panel}" Padding="10,0">
+                <Entry x:Name="ModelEntry" Placeholder="gemini-flash-lite-latest" />
+            </Border>
+
+            <Button Text="Save" Clicked="OnSaveClicked" HeightRequest="48" Margin="0,8,0,0" />
+            <Button Text="Test connection" BackgroundColor="Transparent" TextColor="{StaticResource Accent}"
+                    BorderColor="{StaticResource Accent}" BorderWidth="1" Clicked="OnTestClicked" />
+            <Label x:Name="TestLabel" FontSize="13" TextColor="{StaticResource AccentSoft}" />
+
+            <Label Margin="0,12,0,0" FontSize="12" TextColor="{StaticResource Muted}"
+                   Text="Tip: make Jarvis your phone assistant so long-pressing the Home / Power button opens it listening: Settings → Apps → Default apps → Digital assistant app → Jarvis. (The menu name differs a little between phone brands.)" />
+            <Button Text="Open default apps settings" BackgroundColor="Transparent" TextColor="{StaticResource Accent}"
+                    BorderColor="{StaticResource Accent}" BorderWidth="1" Clicked="OnDefaultAppsClicked" />
+
+            <Label Margin="0,8,0,0" FontSize="12" TextColor="{StaticResource Muted}"
+                   Text="Privacy: what you say is sent to Google Gemini to understand it. On the free tier Google may use it to improve their products - avoid saying passwords or bank details." />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
